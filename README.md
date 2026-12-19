@@ -20,7 +20,7 @@ Você não precisa instalar nenhuma ferramenta ou compilador para testar o proje
 
 Caso prefira gravar utilizando o `esptool.py` ou realizar atualização via interface web (OTA), todos os binários compilados e versões anteriores ficam disponíveis na aba de Releases:
 
-* 👉 **[Acessar Todas as Versões (Releases)](https://github.com)**
+* 👉 **[Acessar Todas as Versões (Releases)](https://github.com/fabricioitajuba/esp32-mqtt-broker/releases)**
 
 ---
 
