@@ -59,10 +59,10 @@ Caso prefira gravar utilizando o `esptool.py` ou realizar atualização via inte
 </p>
 <p align="center">
   <img src="Img/ES32%20mqtt%20broker%2007.png" width="48%" alt="Tela 07" />
-  <img src="Img/ES32%20mqtt%20broker%2007.png" width="48%" alt="Tela 08" />
+  <img src="Img/ES32%20mqtt%20broker%2008.png" width="48%" alt="Tela 08" />
 </p>
 <p align="center">
-  <img src="Img/ES32%20mqtt%20broker%2007.png" width="48%" alt="Tela 09" />
+  <img src="Img/ES32%20mqtt%20broker%2009.png" width="48%" alt="Tela 09" />
 </p>
 ---
 
