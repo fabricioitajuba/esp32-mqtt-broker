@@ -10,3 +10,8 @@ server/
 .DS_Store
 Thumbs.db
 Img/
+
+# Arquivos locais de anotação
+Leiame.txt
+Resumo.txt
+Árvore do projeto.txt
