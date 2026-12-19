@@ -68,15 +68,15 @@ Caso prefira gravar utilizando o `esptool.py` ou realizar atualização via inte
 Para compilar o projeto manualmente usando o **ESP-IDF (v5.x / v6.x)**:
 
 ```bash
-# Clone o repositório
-git clone https://github.com
+# Clone o repositório:
+git clone [https://github.com](https://github.com/fabricioitajuba/esp32-mqtt-broker)
 cd esp32-mqtt-broker
 
-# Configure o target para ESP32
-idf.py set-target esp32
+# Para compilar:
+$ make build
 
-# Compile e grave na placa
-idf.py build flash monitor
+# Para limpar a compilação:
+$ make fullclean
 ```
 
 ---
