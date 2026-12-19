@@ -9,7 +9,6 @@ server/
 # Arquivos temporários do sistema
 .DS_Store
 Thumbs.db
-Img/
 
 # Arquivos locais de anotação
 Leiame.txt
