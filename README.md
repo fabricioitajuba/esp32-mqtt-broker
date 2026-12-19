@@ -36,7 +36,7 @@ Caso prefira gravar utilizando o `esptool.py` ou realizar atualização via inte
 
 ## 🛠️ Como Usar (Primeira Configuração)
 
-1. **Gravação:** Utilize o **[Gravador Web Serial](https://github.io)** para gravar o firmware no ESP32.
+1. **Gravação:** Utilize o **[Gravador Web Serial](https://fabricioitajuba.github.io/esp32-mqtt-broker/)** para gravar o firmware no ESP32.
 2. **Conexão Inicial (Modo AP):** Na primeira inicialização, o ESP32 criará uma rede Wi-Fi própria (Access Point). Conecte-se a ela pelo celular ou computador.
 3. **Acesso ao Painel:** Abra o navegador e acesse **`http://192.168.7.1`** (ou verifique o endereço IP exibido no monitor serial USB).
 4. **Configuração:** Faça login no painel, configure os dados da sua rede Wi-Fi local (e, se desejar, os dados do seu broker na nuvem) e reinicie o dispositivo.
