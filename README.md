@@ -1,8 +1,8 @@
 # 📡 ESP32 MQTT Broker
 
-![Badge Licença](https://shields.io)
-![Badge Plataforma](https://shields.io)
-![Badge Versão](https://shields.io)
+![Badge Licença](https://shields.io/badge/Licenca-MIT-blue)
+![Badge Plataforma](https://shields.io/badge/Plataforma-ESP32-green)
+![Badge Versão](https://shields.io/badge/Versao-v1.0.0-orange)
 
 Broker MQTT completo embarcado diretamente no **ESP32**, desenvolvido em C utilizando o framework **ESP-IDF**. Permite comunicação local ultrarrápida entre dispositivos IoT na mesma rede Wi-Fi, além de contar com uma ponte (Bridge) opcional e bidirecional para brokers na nuvem (HiveMQ Cloud / EMQX Cloud) e interface web integrada para gerenciamento e atualização OTA.
 
