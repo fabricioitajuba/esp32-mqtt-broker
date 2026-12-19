@@ -12,7 +12,7 @@ Broker MQTT completo embarcado diretamente no **ESP32**, desenvolvido em C utili
 
 Você não precisa instalar nenhuma ferramenta ou compilador para testar o projeto. Conecte seu ESP32 na porta USB e grave o firmware diretamente pelo navegador (**Google Chrome** ou **Microsoft Edge**):
 
-[![Gravar Firmware no ESP32](https://shields.io)]([https://github.io](https://fabricioitajuba.github.io/esp32-mqtt-broker/))
+[![Gravar Firmware no ESP32](https://shields.io)](https://fabricioitajuba.github.io/esp32-mqtt-broker/)
 
 ---
 
