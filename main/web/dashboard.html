@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Broker MQTT</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f0f2f5; padding: 20px; margin: 0; color: #333; }
+        .container { max-width: 700px; margin: auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 15px; }
+        .card { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 15px; }
+        h2, h3 { margin-top: 0; }
+        .info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; background: #f8f9fa; padding: 12px; border-radius: 6px; border: 1px solid #e9ecef; }
+        .terminal { background: #1e1e1e; color: #00ff66; font-family: 'Courier New', monospace; font-size: 13px; height: 220px; overflow-y: auto; padding: 12px; border-radius: 6px; line-height: 1.4; }
+        .terminal-line { border-bottom: 1px solid #2d2d2d; padding: 3px 0; word-break: break-all; }
+        .btn { padding: 10px 15px; border: none; border-radius: 4px; color: #fff; cursor: pointer; font-size: 14px; font-weight: bold; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-logout { background: #6c757d; }
+        .btn-danger { background: #dc3545; }
+        .btn-primary { background: #0066cc; }
+        .btn-success { background: #28a745; }
+        input[type="text"], input[type="password"], input[type="file"] { padding: 8px; border: 1px solid #ccc; border-radius: 4px; width: 100%; box-sizing: border-box; margin: 8px 0; }
+        .pass-wrap { position: relative; margin: 8px 0; }
+        .pass-wrap input { margin: 0; padding-right: 38px; }
+        .eye-btn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; color: #666; width: auto; margin: 0; }
+        .eye-btn:hover { color: #000; background: none; }
+        .ota-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .update-msg { font-size: 13px; margin-top: 10px; }
+        .update-box { background: #d1e7dd; border: 1px solid #badbcc; color: #0f5132; padding: 10px; border-radius: 6px; margin-top: 8px; }
+        .progress-container { display: none; width: 100%; background: #e9ecef; border-radius: 6px; overflow: hidden; margin-top: 15px; height: 24px; }
+        .progress-bar { height: 100%; width: 0%; background: #28a745; color: #fff; text-align: center; line-height: 24px; font-size: 13px; font-weight: bold; transition: width 0.2s ease; }
+        .badge { padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; color: #fff; display: inline-block; }
+        .badge-online { background-color: #28a745; }
+        .badge-offline { background-color: #dc3545; }
+        .badge-disabled { background-color: #6c757d; }
+        @media (max-width: 600px) { .info-grid, .ota-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+
+        <div class="header">
+            <div>
+                <h2 style="margin:0;">Broker MQTT - Painel</h2>
+                <div style="font-size: 13px; color: #555; margin-top: 6px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+                    <span>
+                        <strong>Clientes Conectados:</strong> 
+                        <span id="clientes_ativos" style="background: #d1e7dd; color: #0f5132; padding: 2px 8px; border-radius: 12px; font-weight: bold;">0</span>
+                    </span>
+                    <span>
+                        <strong>RAM Livre:</strong> 
+                        <span id="ram_livre" style="background: #cfe2ff; color: #084298; padding: 2px 8px; border-radius: 12px; font-weight: bold;">-- KB</span>
+                    </span>
+                    <span>
+                        <strong>RAM Usada:</strong> 
+                        <span id="ram_usada" style="background: #fff3cd; color: #664d03; padding: 2px 8px; border-radius: 12px; font-weight: bold;">-- KB</span>
+                    </span>
+                    <p style="margin: 0;">
+                        <strong id="cloud-provider-lbl">Broker na nuvem:</strong> 
+                        <span id="hivemq-status" class="badge badge-disabled">Carregando...</span>
+                        <small id="hivemq-host-lbl" style="color:#666; margin-left:4px;"></small>
+                        <small id="hivemq-cid-lbl" style="color:#084298; font-weight:bold; margin-left:6px;"></small>
+                    </p>
+                </div>
+            </div>
+            <button class="btn btn-logout" onclick="window.location.href='/logout'">Sair (Logout)</button>
+        </div>
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <h3 style="margin:0;">Terminal MQTT (Tráfego Ao Vivo)</h3>
+                    <label style="display:flex; align-items:center; gap:5px; font-size:13px; font-weight:bold; cursor:pointer; background:#f0f2f5; padding:4px 10px; border-radius:4px; border:1px solid #ccc;">
+                        <input type="checkbox" id="toggle_terminal" onchange="alternarTerminal()" style="width:auto; margin:0; cursor:pointer;">
+                        Ativar
+                    </label>
+                    <button type="button" id="btn_pausar_terminal" class="btn" style="padding:4px 10px; font-size:12px; background:#fd7e14;" onclick="alternarPausaTerminal()" disabled>Pausar</button>
+                </div>
+                <button class="btn btn-logout" style="padding:5px 10px; font-size:12px;" onclick="limparTerminal()">Limpar Tela</button>
+            </div>
+            <div id="terminal" class="terminal">
+                <div style="color:#888;">Terminal desativado. Marque "Ativar" para visualizar o tráfego...</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Publicar Mensagem de Teste (MQTT)</h3>
+            <form onsubmit="publicarTeste(event)">
+                <div class="ota-grid">
+                    <div>
+                        <label for="pub_topic" style="font-size:14px; font-weight:bold; color:#555;">Tópico (Topic)</label>
+                        <input type="text" id="pub_topic" placeholder="ex: casa/sala/luz" oninput="this.value = this.value.replace(/\s+/g, '')" required>
+                    </div>
+                    <div>
+                        <label for="pub_payload" style="font-size:14px; font-weight:bold; color:#555;">Mensagem (Payload)</label>
+                        <input type="text" id="pub_payload" placeholder="ex: ON ou 25.4">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success" style="margin-top:8px;">Publicar Mensagem</button>
+                <span id="pub_msg" style="font-size:13px; font-weight:bold; margin-left:10px;"></span>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>Autenticação do Painel Web</h3>
+            <form onsubmit="salvarWebAuth(event)">
+                <div class="ota-grid">
+                    <div>
+                        <label for="dash_admin_user" style="font-size:14px; font-weight:bold; color:#555;">Usuário Web (Admin)</label>
+                        <input type="text" id="dash_admin_user" value="admin" required>
+                    </div>
+                    <div>
+                        <label for="dash_admin_pass" style="font-size:14px; font-weight:bold; color:#555;">Senha Web (Admin)</label>
+                        <div class="pass-wrap">
+                            <input type="password" id="dash_admin_pass" value="admin" required>
+                            <button type="button" class="eye-btn" onclick="togglePass('dash_admin_pass', this)" title="Mostrar/Ocultar senha">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top:8px;">Salvar Credenciais Web</button>
+                <span id="web_auth_msg" style="font-size:13px; font-weight:bold; color:#28a745; margin-left:10px;"></span>
+            </form>
+        </div>
+        <div class="card">
+            <h3>Atualização do dispositivo</h3>
+            <div class="ota-grid">
+                <div>
+                    <strong>Manual via Arquivo (.bin)</strong>
+                    <input type="file" id="ota_file" accept=".bin">
+                    <button id="btn_upload" class="btn btn-primary" onclick="uploadOta()">Enviar Arquivo</button>
+                </div>
+                <div>
+                    <strong>Colar URL para atualização</strong>
+                    <input type="text" id="ota_url" placeholder="http://192.168.1...">
+                    <button id="btn_url" class="btn btn-success" onclick="urlOta()">Baixar e Atualizar</button>
+                    <div id="auto_update_area" class="update-msg"></div>
+                </div>
+            </div>
+
+            <div id="progress_box" class="progress-container">
+                <div id="progress_bar" class="progress-bar">0%</div>
+            </div>
+            <p id="ota_status" style="font-weight:bold; color:#0066cc; margin-top:10px; margin-bottom:0;"></p>
+        </div>
+
+        <div class="card">
+            <h3>Informações do Dispositivo</h3>
+            <div class="info-grid">
+                <div><strong>IP Atual:</strong> <span id="ip_atual">...</span></div>
+                <div><strong>Hostname:</strong> <span id="hostname_atual">...</span></div>
+                <div><strong>MAC:</strong> <span id="mac_atual">...</span></div>
+                <div><strong>Firmware:</strong> <span id="fw_atual">...</span></div>
+            </div>
+            <div style="margin-top: 15px; text-align: right;">
+                <button type="button" class="btn btn-primary" onclick="entrarModoConfig()">
+                    Reconfigurar (Manter Dados)
+                </button>
+            </div>
+        </div>
+    </div>
+<script>
+    let ultimoIdMsg = 0;
+    let emAtualizacao = false;
+    let terminalPausado = false;
+    let versaoAtualESP = '0.0.0';
+
+    function publicarTeste(e) {
+        e.preventDefault();
+        const topic = encodeURIComponent(document.getElementById('pub_topic').value.replace(/\s+/g, ''));
+        const payload = encodeURIComponent(document.getElementById('pub_payload').value);
+        const msg = document.getElementById('pub_msg');
+
+        msg.style.color = '#0066cc';
+        msg.innerText = 'Publicando...';
+
+        fetch('/api/publish', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `topic=${topic}&payload=${payload}`
+        })
+        .then(res => {
+            if (res.ok) {
+                msg.style.color = '#28a745';
+                msg.innerText = '✔ Publicado!';
+                if (document.getElementById('toggle_terminal').checked && !terminalPausado) {
+                    atualizarLogs();
+                }
+                setTimeout(() => msg.innerText = '', 3000);
+            } else {
+                msg.style.color = '#dc3545';
+                msg.innerText = 'Erro ao publicar.';
+            }
+        })
+        .catch(() => {
+            msg.style.color = '#dc3545';
+            msg.innerText = 'Falha na conexão.';
+        });
+    }
+
+    function togglePass(id, btn) {
+        const inp = document.getElementById(id);
+        if (inp.type === 'password') {
+            inp.type = 'text';
+            btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+        } else {
+            inp.type = 'password';
+            btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+        }
+    }
+    function salvarWebAuth(e) {
+        e.preventDefault();
+        const u = encodeURIComponent(document.getElementById('dash_admin_user').value);
+        const p = encodeURIComponent(document.getElementById('dash_admin_pass').value);
+        const msg = document.getElementById('web_auth_msg');
+        msg.style.color = '#0066cc';
+        msg.innerText = 'Salvando...';
+
+        fetch('/api/web-auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `admin_user=${u}&admin_pass=${p}`
+        })
+        .then(res => {
+            if (res.ok) {
+                msg.style.color = '#28a745';
+                msg.innerText = 'Credenciais Web salvas!';
+                setTimeout(() => msg.innerText = '', 4000);
+            } else {
+                msg.style.color = '#dc3545';
+                msg.innerText = 'Erro ao salvar.';
+            }
+        })
+        .catch(() => {
+            msg.style.color = '#dc3545';
+            msg.innerText = 'Falha na conexão.';
+        });
+    }
+
+    let jaVerificouOta = false;
+
+    function carregarStatus() {
+        fetch('/api/status')
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('ip_atual').innerText = data.ip;
+                document.getElementById('hostname_atual').innerText = data.hostname || '--';
+                document.getElementById('mac_atual').innerText = data.mac;
+                document.getElementById('fw_atual').innerText = 'v' + data.version;
+                versaoAtualESP = data.version;
+
+                if (!jaVerificouOta && data.version) {
+                    jaVerificouOta = true;
+                    verificarAtualizacao(data.version);
+                }
+
+                const elClientes = document.getElementById('clientes_ativos');
+                if (elClientes) elClientes.innerText = data.clients ?? 0;
+
+                const elRamLivre = document.getElementById('ram_livre');
+                if (elRamLivre && data.heap_free !== undefined) elRamLivre.innerText = data.heap_free + ' KB';
+
+                const elRamUsada = document.getElementById('ram_usada');
+                if (elRamUsada && data.heap_used !== undefined) elRamUsada.innerText = data.heap_used + ' KB';
+
+                // Atualiza o rótulo e o status da Nuvem (HiveMQ Cloud / EMQX Cloud)
+                // Atualiza o rótulo e o status da Nuvem (HiveMQ Cloud / EMQX Cloud / Desativado)
+                const provLbl = document.getElementById('cloud-provider-lbl');
+                if (provLbl) {
+                    if (!data.hivemq_enabled || data.cloud_provider === 0) {
+                        provLbl.innerText = 'Broker na nuvem:';
+                    } else if (data.cloud_provider === 2) {
+                        provLbl.innerText = 'EMQX Cloud:';
+                    } else {
+                        provLbl.innerText = 'HiveMQ Cloud:';
+                    }
+                }
+
+                const hiveBadge = document.getElementById('hivemq-status');
+                const hiveHostLbl = document.getElementById('hivemq-host-lbl');
+                const hiveCidLbl = document.getElementById('hivemq-cid-lbl');
+                if (hiveBadge) {
+                    if (!data.hivemq_enabled) {
+                        hiveBadge.className = 'badge badge-disabled';
+                        hiveBadge.innerText = 'Desativado';
+                        if (hiveHostLbl) hiveHostLbl.innerText = '';
+                        if (hiveCidLbl) hiveCidLbl.innerText = '';
+                    } else {
+                        if (data.hivemq_connected) {
+                            hiveBadge.className = 'badge badge-online';
+                            hiveBadge.innerText = 'Online';
+                        } else {
+                            hiveBadge.className = 'badge badge-offline';
+                            hiveBadge.innerText = 'Offline';
+                        }
+                        if (hiveHostLbl) {
+                            hiveHostLbl.innerText = data.hivemq_host ? '(' + data.hivemq_host + ')' : '';
+                        }
+                        if (hiveCidLbl) {
+                            hiveCidLbl.innerText = data.hivemq_client_id ? '[ID: ' + data.hivemq_client_id + ']' : '';
+                        }
+                    }
+                }
+
+                // Atualiza os inputs apenas se o campo não estiver em foco (evita apagar enquanto digita)
+                const elAdmUser = document.getElementById('dash_admin_user');
+                if (data.admin_user && elAdmUser && document.activeElement !== elAdmUser) {
+                    elAdmUser.value = data.admin_user;
+                }
+                const elAdmPass = document.getElementById('dash_admin_pass');
+                if (data.admin_pass && elAdmPass && document.activeElement !== elAdmPass) {
+                    elAdmPass.value = data.admin_pass;
+                }
+            })
+            .catch(err => console.error('Erro ao buscar status:', err));
+    }
+
+    function alternarPausaTerminal() {
+        const ativo = document.getElementById('toggle_terminal').checked;
+        if (!ativo) return;
+
+        terminalPausado = !terminalPausado;
+        const btnPausar = document.getElementById('btn_pausar_terminal');
+        const term = document.getElementById('terminal');
+
+        if (terminalPausado) {
+            btnPausar.innerText = 'Retomar';
+            btnPausar.style.background = '#28a745';
+            const aviso = document.createElement('div');
+            aviso.style.color = '#ffc107';
+            aviso.style.fontStyle = 'italic';
+            aviso.innerText = '--- Terminal pausado (novos pacotes descartados) ---';
+            term.appendChild(aviso);
+            term.scrollTop = term.scrollHeight;
+        } else {
+            btnPausar.innerText = 'Pausar';
+            btnPausar.style.background = '#fd7e14';
+            const aviso = document.createElement('div');
+            aviso.style.color = '#0dcaf0';
+            aviso.style.fontStyle = 'italic';
+            aviso.innerText = '--- Terminal retomado (exibindo tráfego atual) ---';
+            term.appendChild(aviso);
+            term.scrollTop = term.scrollHeight;
+
+            fetch('/api/logs/toggle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'enabled=0'
+            }).then(() => {
+                ultimoIdMsg = 0;
+                return fetch('/api/logs/toggle', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'enabled=1'
+                });
+            });
+        }
+    }
+    function alternarTerminal() {
+        const ativo = document.getElementById('toggle_terminal').checked;
+        const term = document.getElementById('terminal');
+        const btnPausar = document.getElementById('btn_pausar_terminal');
+
+        ultimoIdMsg = 0;
+        terminalPausado = false;
+        btnPausar.disabled = !ativo;
+        btnPausar.innerText = 'Pausar';
+        btnPausar.style.background = '#fd7e14';
+
+        fetch('/api/logs/toggle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `enabled=${ativo ? '1' : '0'}`
+        }).then(() => {
+            if (ativo) {
+                term.innerHTML = '<div style="color:#888;">Aguardando mensagens no Broker...</div>';
+                atualizarLogs();
+            }
+        });
+
+        if (!ativo) {
+            term.innerHTML = '<div style="color:#888;">Terminal desativado. Marque "Ativar" para visualizar o tráfego...</div>';
+        }
+    }
+
+    function limparTerminal() {
+        const ativo = document.getElementById('toggle_terminal').checked;
+        const term = document.getElementById('terminal');
+        if (!ativo) {
+            term.innerHTML = '<div style="color:#888;">Terminal desativado. Marque "Ativar" para visualizar o tráfego...</div>';
+        } else if (terminalPausado) {
+            term.innerHTML = '<div style="color:#ffc107; font-style:italic;">Tela limpa (Terminal pausado)...</div>';
+        } else {
+            term.innerHTML = '<div style="color:#888;">Tela limpa. Aguardando novas mensagens...</div>';
+        }
+    }
+
+    function atualizarLogs() {
+        const ativo = document.getElementById('toggle_terminal').checked;
+        if (emAtualizacao || !ativo || terminalPausado) return;
+
+        fetch('/api/logs?since=' + ultimoIdMsg)
+            .then(r => {
+                if (r.status === 401) window.location.href = '/';
+                return r.json();
+            })
+            .then(data => {
+                if (!document.getElementById('toggle_terminal').checked || terminalPausado) return;
+
+                if (data.logs && data.logs.length > 0) {
+                    const term = document.getElementById('terminal');
+                    if (term.innerHTML.includes('Aguardando') || term.innerHTML.includes('Tela limpa')) {
+                        term.innerHTML = '';
+                    }
+
+                    data.logs.forEach(item => {
+                        ultimoIdMsg = item.id;
+                        const div = document.createElement('div');
+                        div.className = 'terminal-line';
+                        div.innerHTML = `<span style="color:#888;">[${item.client}]</span> <strong style="color:#4da6ff;">${item.topic}</strong>: ${item.payload}`;
+                        term.appendChild(div);
+                    });
+                    term.scrollTop = term.scrollHeight;
+                }
+            })
+            .catch(() => {});
+    }
+
+    function uploadOta() {
+        const fileInput = document.getElementById('ota_file');
+        if (!fileInput.files.length) {
+            alert('Selecione um arquivo .bin primeiro.');
+            return;
+        }
+        const file = fileInput.files[0];
+        emAtualizacao = true;
+        document.getElementById('btn_upload').disabled = true;
+        document.getElementById('btn_url').disabled = true;
+
+        const pBox = document.getElementById('progress_box');
+        const pBar = document.getElementById('progress_bar');
+        const statusTxt = document.getElementById('ota_status');
+        pBox.style.display = 'block';
+        statusTxt.innerText = 'Enviando firmware...';
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/ota/upload', true);
+        xhr.upload.onprogress = function(e) {
+            if (e.lengthComputable) {
+                const pct = Math.round((e.loaded / e.total) * 100);
+                pBar.style.width = pct + '%';
+                pBar.innerText = pct + '%';
+            }
+        };
+        xhr.onload = function() {
+            statusTxt.innerText = xhr.responseText;
+            if (xhr.status === 200) {
+                setTimeout(() => window.location.href = '/', 4000);
+            } else {
+                emAtualizacao = false;
+                document.getElementById('btn_upload').disabled = false;
+                document.getElementById('btn_url').disabled = false;
+            }
+        };
+        xhr.send(file);
+    }
+
+    function urlOta() {
+        const url = document.getElementById('ota_url').value.trim();
+        if (!url) {
+            alert('Cole a URL do firmware (.bin).');
+            return;
+        }
+        emAtualizacao = true;
+        document.getElementById('btn_upload').disabled = true;
+        document.getElementById('btn_url').disabled = true;
+
+        const pBox = document.getElementById('progress_box');
+        const pBar = document.getElementById('progress_bar');
+        const statusTxt = document.getElementById('ota_status');
+        pBox.style.display = 'block';
+        statusTxt.innerText = 'Iniciando download OTA...';
+
+        fetch('/api/ota/url', { method: 'POST', body: url })
+            .then(r => {
+                if (!r.ok) throw new Error('Falha ao iniciar');
+                const timer = setInterval(() => {
+                    fetch('/api/ota/progress')
+                        .then(res => res.json())
+                        .then(st => {
+                            if (st.status === -1) {
+                                clearInterval(timer);
+                                statusTxt.style.color = '#dc3545';
+                                statusTxt.innerText = 'Erro ao baixar ou validar o firmware.';
+                                emAtualizacao = false;
+                                document.getElementById('btn_upload').disabled = false;
+                                document.getElementById('btn_url').disabled = false;
+                                return;
+                            }
+                            pBar.style.width = st.progress + '%';
+                            pBar.innerText = st.progress + '%';
+                            if (st.progress >= 100) {
+                                clearInterval(timer);
+                                statusTxt.style.color = '#28a745';
+                                statusTxt.innerText = 'Atualização concluída! Reiniciando...';
+                                setTimeout(() => window.location.href = '/', 4000);
+                            }
+                        });
+                }, 800);
+            })
+            .catch(() => {
+                statusTxt.style.color = '#dc3545';
+                statusTxt.innerText = 'Erro ao solicitar atualização.';
+                emAtualizacao = false;
+                document.getElementById('btn_upload').disabled = false;
+                document.getElementById('btn_url').disabled = false;
+            });
+    }
+
+    function entrarModoConfig() {
+        if (!confirm('O dispositivo será reiniciado no Modo AP (Ponto de Acesso) para edição sem apagar suas configurações atuais. Deseja continuar?')) {
+            return;
+        }
+        fetch('/api/reconfig', { method: 'POST' })
+            .then(res => {
+                if (res.ok) {
+                    alert('Reiniciando no Modo Configuração! Conecte-se à rede Wi-Fi do ESP32 e acesse 192.168.7.1.');
+                }
+            })
+            .catch(() => alert('Erro ao solicitar reinicialização.'));
+    }
+
+    function compararVersoes(vServidor, vAtual) {
+        const s = vServidor.split('.').map(Number);
+        const a = vAtual.split('.').map(Number);
+        for (let i = 0; i < Math.max(s.length, a.length); i++) {
+            const numS = s[i] || 0;
+            const numA = a[i] || 0;
+            if (numS > numA) return 1;
+            if (numS < numA) return -1;
+        }
+        return 0;
+    }
+
+    function verificarAtualizacao(versaoAtual) {
+        const baseUrl = 'http://192.168.0';
+        const area = document.getElementById('auto_update_area');
+        if (!area) return;
+
+        fetch(baseUrl + 'version.json?t=' + Date.now())
+            .then(res => {
+                if (!res.ok) throw new Error('Servidor inacessível');
+                return res.json();
+            })
+            .then(info => {
+                const cmp = compararVersoes(info.version, versaoAtual);
+                if (cmp > 0) {
+                    const binUrl = baseUrl + info.file;
+                    document.getElementById('ota_url').value = binUrl;
+                    area.innerHTML = `
+                        <div class="update-box">
+                            <strong>Nova versão disponível: v${info.version}</strong><br>
+                            <span style="font-size:12px;">${info.notes || ''}</span><br>
+                            <button type="button" class="btn btn-success" style="margin-top:8px; padding:6px 12px; font-size:12px;" onclick="urlOta()">
+                                Instalar v${info.version} Agora
+                            </button>
+                        </div>`;
+                } else {
+                    area.innerHTML = `<div style="color: #0f5132; font-weight: bold; margin-top: 6px;">✔ Firmware atualizado (v${versaoAtual} é a versão atual).</div>`;
+                }
+            })
+            .catch(() => {
+                area.innerHTML = `<div style="color: #6c757d; font-size: 12px; margin-top: 6px;">Não foi possível verificar atualizações no servidor OTA.</div>`;
+            });
+    }
+
+    carregarStatus();
+    setInterval(carregarStatus, 3000);
+    setInterval(atualizarLogs, 1500);
+
+</script>
+</body>
+</html>

@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configuração - Broker MQTT</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f0f2f5; padding: 20px; margin: 0; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); max-width: 420px; margin: auto; }
+        h2, h3 { color: #333; margin-top: 0; font-size: 17px; }
+        label { display: block; margin-top: 12px; color: #555; font-size: 14px; font-weight: bold; }
+        input, select { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; background: white; }
+        .pass-wrap { position: relative; margin-top: 5px; }
+        .pass-wrap input { margin-top: 0; padding-right: 38px; }
+        .eye-btn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; color: #666; width: auto; margin: 0; }
+        .eye-btn:hover { color: #000; background: none; }
+        .wifi-list { border: 1px solid #ddd; border-radius: 4px; max-height: 160px; overflow-y: auto; margin-top: 8px; }
+        .wifi-item { padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; display: flex; justify-content: space-between; }
+        .wifi-item:hover, .wifi-item.selected { background: #e6f2ff; font-weight: bold; }
+        #wifi-pass-box, #static-ip-box, #hivemq-box { display: none; background: #f9f9f9; padding: 12px; border-radius: 4px; margin-top: 10px; border-left: 3px solid #0066cc; }
+        #hivemq-box { border-left-color: #ff9800; }
+        .check-wrap { display: flex; align-items: center; gap: 8px; margin-top: 14px; cursor: pointer; font-weight: bold; color: #333; font-size: 14px; }
+        .check-wrap input { width: auto; margin: 0; cursor: pointer; }
+        .ip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .host-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+        .btn-save { width: 100%; padding: 12px; margin-top: 20px; background: #28a745; color: white; border: none; border-radius: 4px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        .btn-save:hover { background: #218838; }
+        .btn-reset { width: 100%; padding: 12px; margin-top: 10px; background: #dc3545; color: white; border: none; border-radius: 4px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        .btn-reset:hover { background: #c82333; }
+        .btn-del-cert { background: #dc3545; color: white; border: none; border-radius: 4px; padding: 4px 8px; font-size: 12px; cursor: pointer; margin-left: 6px; }
+        .backup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+        .btn-backup { padding: 10px; border: none; border-radius: 4px; font-size: 13px; font-weight: bold; cursor: pointer; color: white; text-align: center; }
+        .btn-export { background: #17a2b8; }
+        .btn-export:hover { background: #138496; }
+        .btn-import { background: #6c757d; }
+        .btn-import:hover { background: #5a6268; }
+        .btn-restart { width: 100%; padding: 12px; margin-top: 10px; background: #fd7e14; color: white; border: none; border-radius: 4px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        .btn-restart:hover { background: #e86b02; }
+        .hint { font-size: 12px; color: #777; margin-top: 3px; }
+        .cert-status { font-size: 12px; margin-top: 6px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2 style="font-size:20px;">Configuração do Sistema</h2>
+        <form action="/save" method="POST" onsubmit="return validarForm()">
+            <label for="mac">Endereço MAC (Station)</label>
+            <input type="text" id="mac" name="mac" placeholder="XX:XX:XX:XX:XX:XX" oninput="atualizarHostnamePadrao()" required>
+            <div class="hint">O 1º par hexadecimal deve ser par (ex: 24, 30, A2).</div>
+
+            <label for="hostname">Hostname na Rede</label>
+            <input type="text" id="hostname" name="hostname" maxlength="31" placeholder="ES32-BROKER-XX:YY:ZZ" required>
+            <div class="hint">Nome de identificação do ESP32 no roteador (máx. 31 caracteres).</div>
+
+            <label>Redes Wi-Fi Disponíveis (clique na rede para preencher o SSID)</label>
+            <div id="wifi-list" class="wifi-list">Buscando redes...</div>
+
+            <label for="ssid">Nome da Rede Wi-Fi (SSID)</label>
+            <input type="text" id="ssid" name="ssid" maxlength="32" placeholder="Clique na lista acima ou digite o SSID" required>
+
+            <label for="wifi_pass">Senha da Rede Wi-Fi</label>
+            <div class="pass-wrap">
+                <input type="password" id="wifi_pass" name="wifi_pass" maxlength="64" placeholder="Digite a senha do Wi-Fi">
+                <button type="button" class="eye-btn" onclick="togglePass('wifi_pass', this)" title="Mostrar/Ocultar senha">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+            </div>
+            <label class="check-wrap">
+                <input type="checkbox" id="use_static" name="use_static" value="1" onchange="toggleStaticIp()">
+                Definir IP Estático (Fixo)
+            </label>
+
+            <div id="static-ip-box">
+                <div class="ip-grid">
+                    <div>
+                        <label for="static_ip" style="margin-top:0;">Endereço IP</label>
+                        <input type="text" id="static_ip" name="static_ip" placeholder="192.168.0.200">
+                    </div>
+                    <div>
+                        <label for="static_gw" style="margin-top:0;">Gateway (Roteador)</label>
+                        <input type="text" id="static_gw" name="static_gw" placeholder="192.168.0.1">
+                    </div>
+                </div>
+                <div class="ip-grid">
+                    <div>
+                        <label for="static_mask">Máscara de Sub-rede</label>
+                        <input type="text" id="static_mask" name="static_mask" value="255.255.255.0" placeholder="255.255.255.0">
+                    </div>
+                    <div>
+                        <label for="static_dns">DNS Primário</label>
+                        <input type="text" id="static_dns" name="static_dns" value="8.8.8.8" placeholder="8.8.8.8">
+                    </div>
+                </div>
+            </div>
+            <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
+            <h3>Login de Acesso Web (Painel)</h3>
+
+            <label for="new_user">Usuário Web</label>
+            <input type="text" id="new_user" name="new_user" required>
+
+            <label for="new_pass">Senha Web</label>
+            <div class="pass-wrap">
+                <input type="password" id="new_pass" name="new_pass" value="pass" required>
+                <button type="button" class="eye-btn" onclick="togglePass('new_pass', this)" title="Mostrar/Ocultar senha">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+            </div>
+
+            <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
+            <h3>Autenticação do Broker MQTT Local</h3>
+
+            <label for="mqtt_user">Usuário MQTT (User)</label>
+            <input type="text" id="mqtt_user" name="mqtt_user" value="user" required>
+
+            <label for="mqtt_pass">Senha MQTT (Pass)</label>
+            <div class="pass-wrap">
+                <input type="password" id="mqtt_pass" name="mqtt_pass" value="pass" required>
+                <button type="button" class="eye-btn" onclick="togglePass('mqtt_pass', this)" title="Mostrar/Ocultar senha">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+            </div>
+
+            <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
+            <h3>Integração Nuvem (Opcional)</h3>
+
+            <label for="cloud_provider" style="margin-top: 6px;">Provedor MQTT em Nuvem</label>
+            <select id="cloud_provider" name="cloud_provider" onchange="atualizarProvedorNuvem()">
+                <option value="0">Desativado (Broker 100% Local)</option>
+                <option value="1">HiveMQ Cloud (TLS)</option>
+                <option value="2">EMQX Cloud Serverless (TLS + emqxsl-ca.crt)</option>
+            </select>
+            <div id="cloud-hint" class="hint">Se desativado, o ESP32 opera 100% como broker local offline.</div>
+
+            <div id="hivemq-box">
+                <div class="host-grid">
+                    <div>
+                        <label for="hivemq_host" style="margin-top:0;">Cluster URL (Host)</label>
+                        <input type="text" id="hivemq_host" name="hivemq_host" maxlength="95" placeholder="xxxx.s1.eu.hivemq.cloud">
+                    </div>
+                    <div>
+                        <label for="hivemq_port" style="margin-top:0;">Porta TLS</label>
+                        <input type="number" id="hivemq_port" name="hivemq_port" value="8883" min="1" max="65535">
+                    </div>
+                </div>
+                <label for="hivemq_client_id">Client ID (Identificador Único)</label>
+                <input type="text" id="hivemq_client_id" name="hivemq_client_id" maxlength="31" placeholder="ES32-HMQ-XXYYZZ">
+                <div class="hint">ID único no broker em nuvem para evitar conflito entre múltiplos dispositivos.</div>
+
+                <label for="hivemq_user">Usuário Nuvem</label>
+                <input type="text" id="hivemq_user" name="hivemq_user" maxlength="47" placeholder="Usuário criado no painel do broker">
+
+                <label for="hivemq_pass">Senha Nuvem</label>
+                <div class="pass-wrap">
+                    <input type="password" id="hivemq_pass" name="hivemq_pass" maxlength="63" placeholder="Senha de acesso ao broker">
+                    <button type="button" class="eye-btn" onclick="togglePass('hivemq_pass', this)" title="Mostrar/Ocultar senha">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                </div>
+
+                <div class="ip-grid" style="margin-top: 12px; align-items: end;">
+                    <div>
+                        <label for="hivemq_qos" style="margin-top:0;">QoS de Replicação</label>
+                        <select id="hivemq_qos" name="hivemq_qos">
+                            <option value="0">QoS 0 (Mais rápido)</option>
+                            <option value="1">QoS 1 (Entrega garantida)</option>
+                            <option value="2">QoS 2 (Exatamente uma vez)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="check-wrap" style="margin-top:0; padding-bottom: 10px;">
+                            <input type="checkbox" id="hivemq_retain" name="hivemq_retain" value="1">
+                            Reter Mensagens (Retain)
+                        </label>
+                    </div>
+                </div>
+
+                <label for="hivemq_cert_file">Certificado CA / Chave Pública (.pem / .crt)</label>
+                <input type="file" id="hivemq_cert_file" accept=".pem,.crt,.cer,.txt" onchange="enviarCertificado(this)" style="background:white; padding:6px;">
+                <div id="cert-status" class="cert-status" style="color:#666;">Usando certificados raiz padrão (ESP-IDF).</div>
+                <div id="cert-hint" class="hint">Opcional para HiveMQ: envie um arquivo .pem/.crt apenas se usar CA customizada (máx. 4 KB).</div>
+            </div>
+
+            <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
+            <h3>Backup das Configurações</h3>
+            <div class="hint">Salve um arquivo .json com todos os dados acima para restaurar facilmente no futuro.</div>
+
+            <div class="backup-grid">
+                <button type="button" class="btn-backup btn-export" onclick="exportarConfig()">Exportar Arquivo (.json)</button>
+                <button type="button" class="btn-backup btn-import" onclick="document.getElementById('import_file').click()">Importar Arquivo (.json)</button>
+            </div>
+            <input type="file" id="import_file" accept=".json" style="display:none;" onchange="importarConfig(this)">
+
+            <button type="submit" class="btn-save">Salvar e Reiniciar</button>
+            <button type="button" class="btn-restart" onclick="reiniciarEsp32()">Reset ESP32</button>
+            <button type="button" class="btn-reset" onclick="resetFabrica()">Reset Inicial</button>
+
+        </form>
+    </div>
+
+    <script>
+        let certPemAtual = '';
+
+        function togglePass(id, btn) {
+            const inp = document.getElementById(id);
+            if (inp.type === 'password') {
+                inp.type = 'text';
+                btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+            } else {
+                inp.type = 'password';
+                btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+            }
+        }
+        function toggleStaticIp() {
+            const checked = document.getElementById('use_static').checked;
+            document.getElementById('static-ip-box').style.display = checked ? 'block' : 'none';
+        }
+
+        function atualizarProvedorNuvem() {
+            const prov = document.getElementById('cloud_provider').value;
+            const box = document.getElementById('hivemq-box');
+            const hostInp = document.getElementById('hivemq_host');
+            const certHint = document.getElementById('cert-hint');
+            const mac = document.getElementById('mac').value.trim().toUpperCase();
+            const sufixo = (mac.length >= 17) ? mac.slice(9).replace(/:/g, '') : 'XXYYZZ';
+            const cidInp = document.getElementById('hivemq_client_id');
+
+            if (prov === '0') {
+                box.style.display = 'none';
+                return;
+            }
+            box.style.display = 'block';
+            if (prov === '2') {
+                hostInp.placeholder = 'https://emqxsl.com';
+                if (cidInp && cidInp.value.startsWith('ES32-HMQ-')) cidInp.value = 'ES32-EMQX-' + sufixo;
+                if (certHint) certHint.innerHTML = '<strong>Obrigatório para EMQX Serverless:</strong> carregue aqui o arquivo <code>emqxsl-ca.crt</code> (máx. 4 KB).';
+            } else {
+                hostInp.placeholder = 'xxxx.s1.eu.hivemq.cloud';
+                if (cidInp && cidInp.value.startsWith('ES32-EMQX-')) cidInp.value = 'ES32-HMQ-' + sufixo;
+                if (certHint) certHint.innerHTML = 'Opcional para HiveMQ: envie um arquivo .pem/.crt apenas se usar CA customizada (máx. 4 KB).';
+            }
+        }
+
+        function atualizarHostnamePadrao() {
+            const mac = document.getElementById('mac').value.trim().toUpperCase();
+            const hostInp = document.getElementById('hostname');
+            const cidInp = document.getElementById('hivemq_client_id');
+            const prov = document.getElementById('cloud_provider').value;
+            const regexMac = /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/;
+            if (regexMac.test(mac)) {
+                if (hostInp.value.startsWith('ES32-BROKER-')) {
+                    hostInp.value = 'ES32-BROKER-' + mac.slice(9);
+                }
+                if (cidInp && (cidInp.value.startsWith('ES32-HMQ-') || cidInp.value.startsWith('ES32-EMQX-'))) {
+                    const prefix = (prov === '2') ? 'ES32-EMQX-' : 'ES32-HMQ-';
+                    cidInp.value = prefix + mac.slice(9).replace(/:/g, '');
+                }
+            }
+        }
+
+        function atualizarStatusCert(hasCert) {
+            const el = document.getElementById('cert-status');
+            if (hasCert) {
+                el.style.color = '#28a745';
+                el.innerHTML = 'Certificado customizado gravado na memória! <button type="button" class="btn-del-cert" onclick="removerCertificado()">Remover</button>';
+            } else {
+                el.style.color = '#666';
+                el.innerHTML = 'Usando certificados raiz padrão (ESP-IDF).';
+            }
+        }
+
+        function enviarCertificado(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const el = document.getElementById('cert-status');
+
+            if (file.size > 4096) {
+                alert('O arquivo de certificado deve ter no máximo 4 KB.');
+                input.value = '';
+                return;
+            }
+
+            el.style.color = '#0066cc';
+            el.innerText = 'Enviando certificado...';
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                if (!text.includes('-----BEGIN ')) {
+                    alert('Arquivo inválido: o certificado deve estar no formato PEM (-----BEGIN CERTIFICATE-----).');
+                    input.value = '';
+                    atualizarStatusCert(false);
+                    return;
+                }
+                certPemAtual = text;
+                fetch('/api/hivemq-cert', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain' },
+                    body: text
+                }).then(res => {
+                    if (res.ok) {
+                        atualizarStatusCert(true);
+                    } else {
+                        res.text().then(msg => alert('Erro ao enviar certificado: ' + msg));
+                        atualizarStatusCert(false);
+                    }
+                }).catch(() => {
+                    alert('Falha de comunicação ao enviar certificado.');
+                    atualizarStatusCert(false);
+                });
+            };
+            reader.readAsText(file);
+        }
+
+        function removerCertificado() {
+            fetch('/api/hivemq-cert', { method: 'DELETE' })
+                .then(res => {
+                    if (res.ok) {
+                        certPemAtual = '';
+                        document.getElementById('hivemq_cert_file').value = '';
+                        atualizarStatusCert(false);
+                    }
+                });
+        }
+
+        window.onload = function() {
+            fetch('/api/info')
+                .then(res => res.json())
+                .then(data => {
+                    document.getElementById('mac').value = data.mac;
+                    document.getElementById('hostname').value = data.hostname || ('ES32-BROKER-' + data.mac.slice(9));
+                    document.getElementById('new_user').value = data.user;
+                    document.getElementById('new_pass').value = data.pass || 'pass';
+                    document.getElementById('mqtt_user').value = data.mqtt_user || 'user';
+                    document.getElementById('mqtt_pass').value = data.mqtt_pass || 'pass';
+
+                    const prov = (data.cloud_provider !== undefined) ? String(data.cloud_provider) : (data.hivemq_enabled ? '1' : '0');
+                    document.getElementById('cloud_provider').value = prov;
+                    atualizarProvedorNuvem();
+
+                    if (data.ssid) document.getElementById('ssid').value = data.ssid;
+                    if (data.wifi_pass) document.getElementById('wifi_pass').value = data.wifi_pass;
+
+                    if (data.use_static) {
+                        document.getElementById('use_static').checked = true;
+                        toggleStaticIp();
+                    }
+                    if (data.static_ip) document.getElementById('static_ip').value = data.static_ip;
+                    if (data.static_gw) document.getElementById('static_gw').value = data.static_gw;
+                    if (data.static_mask) document.getElementById('static_mask').value = data.static_mask;
+                    if (data.static_dns) document.getElementById('static_dns').value = data.static_dns;
+
+                    if (data.hivemq_host) document.getElementById('hivemq_host').value = data.hivemq_host;
+                    if (data.hivemq_port) document.getElementById('hivemq_port').value = data.hivemq_port;
+                    const defaultPrefix = (prov === '2') ? 'ES32-EMQX-' : 'ES32-HMQ-';
+                    document.getElementById('hivemq_client_id').value = data.hivemq_client_id || (defaultPrefix + data.mac.slice(9).replace(/:/g, ''));
+                    if (data.hivemq_user) document.getElementById('hivemq_user').value = data.hivemq_user;
+                    if (data.hivemq_pass) document.getElementById('hivemq_pass').value = data.hivemq_pass;
+                    if (data.hivemq_qos !== undefined) document.getElementById('hivemq_qos').value = data.hivemq_qos;
+                    if (data.hivemq_retain) document.getElementById('hivemq_retain').checked = true;
+
+                    atualizarStatusCert(!!data.hivemq_has_cert);
+                    certPemAtual = data.hivemq_cert || '';
+
+                    const list = document.getElementById('wifi-list');
+                    list.innerHTML = '';
+                    if (data.networks.length === 0) {
+                        list.innerHTML = '<div style="padding:10px;">Nenhuma rede encontrada.</div>';
+                        return;
+                    }
+                    data.networks.forEach(net => {
+                        const div = document.createElement('div');
+                        div.className = 'wifi-item';
+                        if (data.ssid && net.ssid === data.ssid) {
+                            div.classList.add('selected');
+                        }
+                        div.innerHTML = `<span>${net.ssid}</span><span>${net.rssi} dBm</span>`;
+                        div.onclick = function() {
+                            document.querySelectorAll('.wifi-item').forEach(el => el.classList.remove('selected'));
+                            div.classList.add('selected');
+                            document.getElementById('ssid').value = net.ssid;
+                            if (!data.ssid || net.ssid !== data.ssid) {
+                                document.getElementById('wifi_pass').value = '';
+                            }
+                            document.getElementById('wifi_pass').focus();
+                        };
+                        list.appendChild(div);
+                    });
+                });
+        };
+
+        function validarIP(ip) {
+            const regexIp = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+            return regexIp.test(ip);
+        }
+
+        function validarForm() {
+            if (!document.getElementById('ssid').value) {
+                alert('Por favor, selecione uma rede Wi-Fi na lista.');
+                return false;
+            }
+            const mac = document.getElementById('mac').value.trim();
+            const regexMac = /^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$/;
+            if (!regexMac.test(mac)) {
+                alert('Formato de MAC inválido. Use XX:XX:XX:XX:XX:XX');
+                return false;
+            }
+            const primeiroByte = parseInt(mac.substring(0, 2), 16);
+            if (primeiroByte % 2 !== 0) {
+                alert('MAC inválido para ESP32: o primeiro byte deve ser PAR (ex: 24, 3A, 02).');
+                return false;
+            }
+            const hostname = document.getElementById('hostname').value.trim();
+            if (!hostname) {
+                alert('Por favor, informe um Hostname para o dispositivo.');
+                return false;
+            }
+
+            if (document.getElementById('use_static').checked) {
+                const ip = document.getElementById('static_ip').value.trim();
+                const gw = document.getElementById('static_gw').value.trim();
+                const mask = document.getElementById('static_mask').value.trim();
+                const dns = document.getElementById('static_dns').value.trim();
+
+                if (!validarIP(ip)) {
+                    alert('Endereço IP Estático inválido (ex: 192.168.0.200).');
+                    return false;
+                }
+                if (!validarIP(gw)) {
+                    alert('Gateway inválido (ex: 192.168.0.1).');
+                    return false;
+                }
+                if (!validarIP(mask)) {
+                    alert('Máscara de Sub-rede inválida (ex: 255.255.255.0).');
+                    return false;
+                }
+                if (dns && !validarIP(dns)) {
+                    alert('DNS Primário inválido (ex: 8.8.8.8).');
+                    return false;
+                }
+            }
+
+            if (document.getElementById('cloud_provider').value !== '0') {
+                const hHost = document.getElementById('hivemq_host').value.trim();
+                const hUser = document.getElementById('hivemq_user').value.trim();
+                const hPass = document.getElementById('hivemq_pass').value.trim();
+                if (!hHost) {
+                    alert('Informe a URL do cluster MQTT em nuvem.');
+                    return false;
+                }
+                if (!hUser || !hPass) {
+                    alert('Informe o usuário e a senha do broker em nuvem.');
+                    return false;
+                }
+                const hCid = document.getElementById('hivemq_client_id').value.trim();
+                if (!hCid) {
+                    alert('Informe um Client ID para o broker em nuvem.');
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function exportarConfig() {
+            try {
+                const getVal = (id) => {
+                    const el = document.getElementById(id);
+                    return el ? el.value : '';
+                };
+                const getChk = (id) => {
+                    const el = document.getElementById(id);
+                    return el ? el.checked : false;
+                };
+
+                const prov = parseInt(getVal('cloud_provider')) || 0;
+                const cfg = {
+                    mac: getVal('mac').trim(),
+                    hostname: getVal('hostname').trim(),
+                    ssid: getVal('ssid').trim(),
+                    wifi_pass: getVal('wifi_pass'),
+                    use_static: getChk('use_static'),
+                    static_ip: getVal('static_ip').trim(),
+                    static_gw: getVal('static_gw').trim(),
+                    static_mask: getVal('static_mask').trim(),
+                    static_dns: getVal('static_dns').trim(),
+                    new_user: getVal('new_user').trim(),
+                    new_pass: getVal('new_pass'),
+                    mqtt_user: getVal('mqtt_user').trim(),
+                    mqtt_pass: getVal('mqtt_pass'),
+                    cloud_provider: prov,
+                    hivemq_enabled: prov !== 0,
+                    hivemq_client_id: getVal('hivemq_client_id').trim(),
+                    hivemq_host: getVal('hivemq_host').trim(),
+                    hivemq_port: parseInt(getVal('hivemq_port')) || 8883,
+                    hivemq_user: getVal('hivemq_user').trim(),
+                    hivemq_pass: getVal('hivemq_pass'),
+                    hivemq_qos: parseInt(getVal('hivemq_qos')) || 0,
+                    hivemq_retain: getChk('hivemq_retain'),
+                    hivemq_cert_pem: (typeof certPemAtual !== 'undefined') ? certPemAtual : ''
+                };
+
+                const jsonStr = JSON.stringify(cfg, null, 2);
+                const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+
+                const a = document.createElement('a');
+                const hostSafe = (cfg.hostname || 'esp32_broker').replace(/[^a-zA-Z0-9_-]/g, '_');
+                a.href = url;
+                a.download = hostSafe + '_backup.json';
+                a.style.display = 'none';
+
+                document.body.appendChild(a);
+                a.click();
+
+                setTimeout(() => {
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }, 500);
+            } catch (err) {
+                alert('Erro ao gerar backup: ' + err.message);
+            }
+        }
+        function importarConfig(input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const cfg = JSON.parse(e.target.result);
+
+                    if (cfg.mac) document.getElementById('mac').value = cfg.mac;
+                    if (cfg.hostname) document.getElementById('hostname').value = cfg.hostname;
+                    if (cfg.ssid) document.getElementById('ssid').value = cfg.ssid;
+                    if (cfg.wifi_pass !== undefined) document.getElementById('wifi_pass').value = cfg.wifi_pass;
+
+                    document.getElementById('use_static').checked = !!cfg.use_static;
+                    toggleStaticIp();
+                    if (cfg.static_ip) document.getElementById('static_ip').value = cfg.static_ip;
+                    if (cfg.static_gw) document.getElementById('static_gw').value = cfg.static_gw;
+                    if (cfg.static_mask) document.getElementById('static_mask').value = cfg.static_mask;
+                    if (cfg.static_dns) document.getElementById('static_dns').value = cfg.static_dns;
+
+                    if (cfg.new_user) document.getElementById('new_user').value = cfg.new_user;
+                    if (cfg.new_pass !== undefined) document.getElementById('new_pass').value = cfg.new_pass;
+                    if (cfg.mqtt_user) document.getElementById('mqtt_user').value = cfg.mqtt_user;
+                    if (cfg.mqtt_pass !== undefined) document.getElementById('mqtt_pass').value = cfg.mqtt_pass;
+
+                    const prov = (cfg.cloud_provider !== undefined) ? String(cfg.cloud_provider) : (cfg.hivemq_enabled ? '1' : '0');
+                    document.getElementById('cloud_provider').value = prov;
+                    atualizarProvedorNuvem();
+
+                    if (cfg.hivemq_client_id) document.getElementById('hivemq_client_id').value = cfg.hivemq_client_id;
+                    if (cfg.hivemq_host) document.getElementById('hivemq_host').value = cfg.hivemq_host;
+                    if (cfg.hivemq_port) document.getElementById('hivemq_port').value = cfg.hivemq_port;
+                    if (cfg.hivemq_user) document.getElementById('hivemq_user').value = cfg.hivemq_user;
+                    if (cfg.hivemq_pass !== undefined) document.getElementById('hivemq_pass').value = cfg.hivemq_pass;
+                    if (cfg.hivemq_qos !== undefined && document.getElementById('hivemq_qos')) {
+                        document.getElementById('hivemq_qos').value = cfg.hivemq_qos;
+                    }
+                    if (document.getElementById('hivemq_retain')) {
+                        document.getElementById('hivemq_retain').checked = !!cfg.hivemq_retain;
+                    }
+
+                    if (cfg.hivemq_cert_pem && cfg.hivemq_cert_pem.includes('-----BEGIN ')) {
+                        certPemAtual = cfg.hivemq_cert_pem;
+                        fetch('/api/hivemq-cert', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain' },
+                            body: cfg.hivemq_cert_pem
+                        }).then(res => {
+                            if (res.ok) atualizarStatusCert(true);
+                        });
+                    }
+
+                    alert('Configurações carregadas do arquivo! Confira os dados e clique em "Salvar e Reiniciar".');
+                } catch (err) {
+                    alert('Erro ao ler o arquivo JSON: formato inválido.');
+                }
+                input.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function reiniciarEsp32() {
+            if (!confirm('Deseja reiniciar o ESP32 agora sem alterar as configurações salvas?')) return;
+
+            fetch('/api/restart', { method: 'POST' })
+                .then(res => {
+                    if (res.ok) {
+                        alert('ESP32 reiniciando! Aguarde alguns segundos e reconecte.');
+                    }
+                })
+                .catch(() => alert('Erro ao solicitar reinicialização.'));
+        }
+
+        function resetFabrica() {
+            if (!confirm('Tem certeza que deseja realizar o Reset Inicial e apagar todas as configurações atuais?')) return;
+
+            const macCompleto = document.getElementById('mac').value.trim();
+            const sufixoMac = (macCompleto.length >= 17) ? macCompleto.slice(9) : 'XX:YY:ZZ';
+
+            fetch('/api/reset', { method: 'POST' })
+                .then(() => {
+                    alert(`Reset Inicial concluído!\n\n1. Conecte-se à rede Wi-Fi "Broker mqtt ${sufixoMac}"\n2. Acesse pelo navegador o endereço: http://192.168.7.1`);
+                    window.location.href = 'http://192.168.7.1';
+                });
+        }
+    </script>
+</body>
+</html>

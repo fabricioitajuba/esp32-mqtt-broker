@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Broker MQTT</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); width: 100%; max-width: 320px; }
+        h2 { text-align: center; color: #333; margin-top: 0; }
+        label { display: block; margin-top: 12px; color: #555; font-size: 14px; }
+        input { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .pass-wrap { position: relative; margin-top: 5px; }
+        .pass-wrap input { margin-top: 0; padding-right: 38px; }
+        .eye-btn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; color: #666; width: auto; margin: 0; }
+        .eye-btn:hover { color: #000; background: none; }
+        .error-box { display: none; background: #f8d7da; color: #842029; border: 1px solid #f5c2c7; padding: 10px; border-radius: 4px; font-size: 13px; margin-top: 12px; text-align: center; font-weight: bold; }
+        .btn-submit { width: 100%; padding: 10px; margin-top: 20px; background: #0066cc; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; }
+        .btn-submit:hover { background: #0052a3; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Broker MQTT</h2>
+        <div id="err_msg" class="error-box">Login e/ou senha inválidos!</div>
+        <form id="login_form" onsubmit="fazerLogin(event)">
+            <label for="user">Usuário</label>
+            <input type="text" id="user" name="user" required autocomplete="off">
+            
+            <label for="pass">Senha</label>
+            <div class="pass-wrap">
+                <input type="password" id="pass" name="pass" required>
+                <button type="button" class="eye-btn" onclick="togglePass('pass', this)" title="Mostrar/Ocultar senha">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+            </div>
+            
+            <button type="submit" class="btn-submit">Entrar</button>
+        </form>
+    </div>
+
+    <script>
+        function togglePass(id, btn) {
+            const inp = document.getElementById(id);
+            if (inp.type === 'password') {
+                inp.type = 'text';
+                btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+            } else {
+                inp.type = 'password';
+                btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+            }
+        }
+
+        function fazerLogin(e) {
+            e.preventDefault();
+            const errBox = document.getElementById('err_msg');
+            errBox.style.display = 'none';
+
+            const user = encodeURIComponent(document.getElementById('user').value);
+            const pass = encodeURIComponent(document.getElementById('pass').value);
+
+            fetch('/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `user=${user}&pass=${pass}`
+            })
+            .then(res => {
+                if (res.ok) {
+                    return res.text().then(url => { window.location.href = url; });
+                } else {
+                    errBox.style.display = 'block';
+                    document.getElementById('pass').value = '';
+                    document.getElementById('pass').focus();
+                }
+            })
+            .catch(() => {
+                errBox.innerText = 'Erro de conexão com o ESP32.';
+                errBox.style.display = 'block';
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "version": "1.0.0",
+  "file": "versions/esp32_mqtt_broker_v1.0.0.bin",
+  "notes": "Broker MQTT ESP32 com Bridge HiveMQ e Painel Web"
+}
