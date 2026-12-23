@@ -8,9 +8,16 @@
 #include <stdlib.h>
 #include "esp_timer.h"
 
-static char s_last_pub_topic[128] = {0};
-static char s_last_pub_payload[128] = {0};
-static int64_t s_last_pub_time_us = 0;
+#define ECHO_HISTORY_SIZE 6
+
+typedef struct {
+    char topic[128];
+    char payload[128];
+    int64_t time_us;
+} echo_entry_t;
+
+static echo_entry_t s_echo_hist[ECHO_HISTORY_SIZE] = {0};
+static int s_echo_idx = 0;
 
 static const char *TAG = "HIVEMQ_BRIDGE";
 static esp_mqtt_client_handle_t s_client = NULL;
@@ -135,14 +142,24 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
         case MQTT_EVENT_DATA:
             if (event->topic_len > 0 && event->data_len >= 0) {
                 int64_t now = esp_timer_get_time();
-                if ((now - s_last_pub_time_us) < 400000 &&
-                    event->topic_len == (int)strlen(s_last_pub_topic) &&
-                    strncmp(event->topic, s_last_pub_topic, event->topic_len) == 0 &&
-                    event->data_len == (int)strlen(s_last_pub_payload) &&
-                    strncmp(event->data, s_last_pub_payload, event->data_len) == 0) {
+                bool is_echo = false;
+
+                for (int i = 0; i < ECHO_HISTORY_SIZE; i++) {
+                    if ((now - s_echo_hist[i].time_us) < 1500000 &&
+                        event->topic_len == (int)strlen(s_echo_hist[i].topic) &&
+                        strncmp(event->topic, s_echo_hist[i].topic, event->topic_len) == 0 &&
+                        event->data_len == (int)strlen(s_echo_hist[i].payload) &&
+                        strncmp(event->data, s_echo_hist[i].payload, event->data_len) == 0) {
+                        is_echo = true;
+                        break;
+                    }
+                }
+
+                if (is_echo) {
                     ESP_LOGD(TAG, "Eco ignorado: %.*s", event->topic_len, event->topic);
                     break;
                 }
+
                 inject_into_local_broker(event->topic, event->topic_len, event->data, event->data_len);
             }
             break;
@@ -224,14 +241,17 @@ void hivemq_bridge_publish_from_local(const char *client_id, const char *topic, 
     ESP_LOGI(TAG, "Replicando para %s (QoS %d, Retain %d) -> Tópico: '%s' | Payload: '%.*s'",
              get_provider_name(), qos, retain, clean_topic, len > 0 ? len : 0, data ? data : "");
 
-    // --- ADICIONADO AQUI: Registra o último envio para filtrar eventual eco ---
-    strncpy(s_last_pub_topic, clean_topic, sizeof(s_last_pub_topic) - 1);
-    s_last_pub_topic[sizeof(s_last_pub_topic) - 1] = '\0';
-    int copy_len = (len > 0 && data != NULL) ? (len < (int)sizeof(s_last_pub_payload) - 1 ? len : (int)sizeof(s_last_pub_payload) - 1) : 0;
-    if (copy_len > 0) memcpy(s_last_pub_payload, data, copy_len);
-    s_last_pub_payload[copy_len] = '\0';
-    s_last_pub_time_us = esp_timer_get_time();
-    // --------------------------------------------------------------------------
+    // Registra no histórico circular para filtrar eco mesmo em envios em rajada
+    echo_entry_t *entry = &s_echo_hist[s_echo_idx];
+    strncpy(entry->topic, clean_topic, sizeof(entry->topic) - 1);
+    entry->topic[sizeof(entry->topic) - 1] = '\0';
+
+    int copy_len = (len > 0 && data != NULL) ? (len < (int)sizeof(entry->payload) - 1 ? len : (int)sizeof(entry->payload) - 1) : 0;
+    if (copy_len > 0) memcpy(entry->payload, data, copy_len);
+    entry->payload[copy_len] = '\0';
+    entry->time_us = esp_timer_get_time();
+
+    s_echo_idx = (s_echo_idx + 1) % ECHO_HISTORY_SIZE;
 
     esp_mqtt_client_publish(s_client, clean_topic, data ? data : "", len, qos, retain);
 }
