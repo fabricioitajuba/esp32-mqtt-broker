@@ -1,0 +1,292 @@
+body {
+    font-family: Arial, sans-serif;
+    background-color: #121212;
+    color: #ffffff;
+    display: flex;
+    justify-content: center;
+    padding: 40px 20px;
+    margin: 0;
+}
+
+.container {
+    background-color: #1e1e1e;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+    width: 100%;
+    max-width: 700px;
+}
+
+h1 {
+    margin-top: 0;
+    font-size: 22px;
+    color: #17a2b8;
+}
+
+.latest-box {
+    background-color: #121212;
+    border-left: 4px solid #28a745;
+    padding: 15px;
+    border-radius: 6px;
+    margin-bottom: 25px;
+}
+
+.latest-box h3 {
+    margin: 0 0 8px 0;
+    font-size: 16px;
+    color: #28a745;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+th, td {
+    padding: 12px;
+    text-align: left;
+    border-bottom: 1px solid #333;
+    font-size: 14px;
+}
+
+th {
+    color: #aaa;
+}
+
+.btn-download {
+    background-color: #007bff;
+    color: white;
+    text-decoration: none;
+    padding: 6px 12px;
+    border-radius: 5px;
+    font-weight: bold;
+    font-size: 13px;
+    display: inline-block;
+}
+
+.btn-download:hover {
+    background-color: #0056b3;
+}
+
+.badge {
+    background-color: #28a745;
+    color: white;
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-left: 8px;
+}
+
+.btn-voltar {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 10px 18px;
+    background-color: #64748b;
+    color: #ffffff;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.9rem;
+    border-radius: 6px;
+    transition: background-color 0.2s, transform 0.1s;
+}
+
+.btn-voltar:hover {
+    background-color: #475569;
+}
+
+.btn-voltar:active {
+    transform: scale(0.98);
+}
+
+.btn-copy {
+    background-color: #28a745;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 5px;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+    margin-right: 6px;
+}
+
+.btn-copy:hover {
+    background-color: #218838;
+}
+
+/* ... mantenha todo o seu CSS atual acima ... */
+
+.btn-flash {
+    background-color: #d97706;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 5px;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+    margin-left: 6px;
+}
+
+.btn-flash:hover {
+    background-color: #b45309;
+}
+
+.btn-flash:disabled {
+    background-color: #555;
+    cursor: not-allowed;
+}
+
+.terminal-box {
+    background-color: #0d0d0d;
+    border: 1px solid #333;
+    border-left: 4px solid #d97706;
+    border-radius: 6px;
+    padding: 12px;
+    margin-bottom: 20px;
+}
+
+.terminal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: bold;
+    color: #fbbf24;
+}
+
+.btn-close-term {
+    background: transparent;
+    border: 1px solid #555;
+    color: #aaa;
+    border-radius: 4px;
+    padding: 2px 8px;
+    cursor: pointer;
+    font-size: 11px;
+}
+
+.btn-close-term:hover {
+    color: #fff;
+    border-color: #888;
+}
+
+#usbLog {
+    margin: 0;
+    font-family: monospace;
+    font-size: 12px;
+    color: #10b981;
+    max-height: 220px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+}
+
+.usb-options {
+    background-color: #16202a;
+    border: 1px solid #2b3e50;
+    border-left: 4px solid #17a2b8;
+    padding: 12px 15px;
+    border-radius: 6px;
+    margin-bottom: 20px;
+    font-size: 13px;
+    color: #e2e8f0;
+}
+
+.usb-options input[type="checkbox"] {
+    margin-right: 8px;
+    transform: scale(1.1);
+    cursor: pointer;
+}
+
+.usb-options code {
+    color: #38bdf8;
+}
+
+.serial-toolbar {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #2b3e50;
+}
+
+.btn-monitor {
+    background-color: #0284c7;
+    color: white;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 5px;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.btn-monitor:hover {
+    background-color: #0369a1;
+}
+
+.btn-monitor.active {
+    background-color: #dc2626;
+}
+
+.btn-monitor.active:hover {
+    background-color: #b91c1c;
+}
+
+.terminal-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.btn-term-action {
+    background: #1f2937;
+    border: 1px solid #4b5563;
+    color: #d1d5db;
+    border-radius: 4px;
+    padding: 2px 8px;
+    cursor: pointer;
+    font-size: 11px;
+}
+
+.btn-term-action:hover {
+    color: #fff;
+    border-color: #9ca3af;
+}
+
+.serial-input-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #222;
+}
+
+.serial-input-row input {
+    flex: 1;
+    background-color: #18181b;
+    border: 1px solid #3f3f46;
+    color: #f4f4f5;
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 13px;
+}
+
+.serial-input-row input:focus {
+    outline: none;
+    border-color: #0284c7;
+}
+
+.btn-send {
+    background-color: #10b981;
+    color: #064e3b;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 4px;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.btn-send:hover {
+    background-color: #34d399;
+}

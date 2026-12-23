@@ -6,6 +6,11 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "esp_timer.h"
+
+static char s_last_pub_topic[128] = {0};
+static char s_last_pub_payload[128] = {0};
+static int64_t s_last_pub_time_us = 0;
 
 static const char *TAG = "HIVEMQ_BRIDGE";
 static esp_mqtt_client_handle_t s_client = NULL;
@@ -129,6 +134,15 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 
         case MQTT_EVENT_DATA:
             if (event->topic_len > 0 && event->data_len >= 0) {
+                int64_t now = esp_timer_get_time();
+                if ((now - s_last_pub_time_us) < 400000 &&
+                    event->topic_len == (int)strlen(s_last_pub_topic) &&
+                    strncmp(event->topic, s_last_pub_topic, event->topic_len) == 0 &&
+                    event->data_len == (int)strlen(s_last_pub_payload) &&
+                    strncmp(event->data, s_last_pub_payload, event->data_len) == 0) {
+                    ESP_LOGD(TAG, "Eco ignorado: %.*s", event->topic_len, event->topic);
+                    break;
+                }
                 inject_into_local_broker(event->topic, event->topic_len, event->data, event->data_len);
             }
             break;
@@ -209,6 +223,15 @@ void hivemq_bridge_publish_from_local(const char *client_id, const char *topic, 
 
     ESP_LOGI(TAG, "Replicando para %s (QoS %d, Retain %d) -> Tópico: '%s' | Payload: '%.*s'",
              get_provider_name(), qos, retain, clean_topic, len > 0 ? len : 0, data ? data : "");
+
+    // --- ADICIONADO AQUI: Registra o último envio para filtrar eventual eco ---
+    strncpy(s_last_pub_topic, clean_topic, sizeof(s_last_pub_topic) - 1);
+    s_last_pub_topic[sizeof(s_last_pub_topic) - 1] = '\0';
+    int copy_len = (len > 0 && data != NULL) ? (len < (int)sizeof(s_last_pub_payload) - 1 ? len : (int)sizeof(s_last_pub_payload) - 1) : 0;
+    if (copy_len > 0) memcpy(s_last_pub_payload, data, copy_len);
+    s_last_pub_payload[copy_len] = '\0';
+    s_last_pub_time_us = esp_timer_get_time();
+    // --------------------------------------------------------------------------
 
     esp_mqtt_client_publish(s_client, clean_topic, data ? data : "", len, qos, retain);
 }

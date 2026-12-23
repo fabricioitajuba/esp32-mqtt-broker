@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Repositório de Firmwares ESP32</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Repositório de Firmwares OTA - ESP32</h1>
+
+        <div class="latest-box">
+            <h3>Versão Atual em Produção (version.json)</h3>
+            <div id="latestInfo">Carregando informações...</div>
+        </div>
+
+        <!-- Opções USB e Botão do Monitor Serial -->
+        <div class="usb-options">
+            <label>
+                <input type="checkbox" id="chkFullFlash" checked>
+                <strong>Gravação Completa (Placa Nova / Virgem)</strong> — inclui Bootloader (<code>0x1000</code>), Partições (<code>0x8000</code>) e App (<code>0x20000</code>).
+            </label>
+            <div class="serial-toolbar">
+                <button id="btnToggleMonitor" onclick="alternarMonitorSerial()" class="btn-monitor">Abrir Monitor Serial (115200)</button>
+            </div>
+        </div>
+
+        <!-- Painel de Terminal USB (Gravação e Monitor Serial) -->
+        <div id="usbTerminalBox" class="terminal-box" style="display: none;">
+            <div class="terminal-header">
+                <span id="terminalTitle">Terminal USB</span>
+                <div class="terminal-actions">
+                    <button onclick="reiniciarEsp32Monitor()" class="btn-term-action">Reiniciar ESP32</button>
+                    <button onclick="limparTerminal()" class="btn-term-action">Limpar</button>
+                    <button onclick="fecharTerminal()" class="btn-close-term">Fechar</button>
+                </div>
+            </div>
+            <pre id="usbLog"></pre>
+            
+            <!-- Barra de envio de comandos (aparece quando o monitor serial está conectado) -->
+            <div id="serialInputRow" class="serial-input-row" style="display: none;">
+                <input type="text" id="serialInput" placeholder="Enviar comando para o ESP32 (Enter)..." onkeydown="if(event.key==='Enter') enviarComandoSerial()">
+                <button onclick="enviarComandoSerial()" class="btn-send">Enviar</button>
+            </div>
+        </div>
+
+        <h3>Todos os Binários Disponíveis</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Arquivo</th>
+                    <th>Ação</th>
+                </tr>
+            </thead>
+            <tbody id="listaFirmwares">
+                <tr>
+                    <td colspan="2">Buscando arquivos...</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <a href="../index.html" class="btn-voltar">← Voltar para o início</a>
+    </div>
+
+    <script type="module" src="app.js?v=5"></script>
+
+</body>
+</html>

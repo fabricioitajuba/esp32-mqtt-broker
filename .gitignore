@@ -1,16 +1,3 @@
-# Arquivos de compilação do ESP-IDF
 build/
 sdkconfig.old
-dependencies.lock
-
-# Ignora completamente a pasta server local (Docker/Apache)
-server/
-
-# Arquivos temporários do sistema
-.DS_Store
-Thumbs.db
-
-# Arquivos locais de anotação
-Leiame.txt
-Resumo.txt
-Árvore do projeto.txt
+managed_components/
