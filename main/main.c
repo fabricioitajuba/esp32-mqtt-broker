@@ -17,6 +17,9 @@
 static const char *TAG = "MAIN";
 #define LED_STATUS_GPIO  GPIO_NUM_2 // LED azul interno da placa DevKit
 
+#define FAST_BOOT_WINDOW_MS      5000
+#define FAST_BOOT_AP_THRESHOLD   5   // Entra em AP ao ultrapassar 5 ciclos rápidos (6º boot)
+
 static app_config_t app_cfg;
 
 // Estados possíveis para o LED de status
@@ -115,42 +118,50 @@ void tarefa_broker_mqtt(void *parametro) {
     vTaskDelete(NULL);
 }
 
-// Verifica se o dispositivo foi desligado antes de 5 segundos no boot anterior
-static void verificar_reset_boot_rapido(void) {
+static bool avaliar_e_armar_ap_por_ciclos(void) {
     nvs_handle_t handle;
     if (nvs_open("boot_ctrl", NVS_READWRITE, &handle) != ESP_OK) {
-        return;
+        return false;
     }
 
-    uint8_t fast_boot = 0;
-    nvs_get_u8(handle, "fast_boot", &fast_boot);
+    uint8_t boot_cnt = 0;
+    nvs_get_u8(handle, "boot_cnt", &boot_cnt);
 
-    if (fast_boot == 1) {
-        ESP_LOGW(TAG, "Desligamento rápido (< 5s) detectado no boot anterior! Executando Reset de Fábrica...");
-        nvs_set_u8(handle, "fast_boot", 0);
-        nvs_commit(handle);
-        nvs_close(handle);
-
-        nvs_storage_erase();
-        vTaskDelay(pdMS_TO_TICKS(300));
-        return;
+    bool entrar_ap_por_ciclo = (boot_cnt >= FAST_BOOT_AP_THRESHOLD);
+    if (entrar_ap_por_ciclo) {
+        ESP_LOGW(TAG, "Detectados %u desligamentos rápidos (<5s). Entrando em Modo AP sem apagar config.",
+                 (unsigned)boot_cnt);
+        boot_cnt = 0; // Evita prender em AP após o próximo boot normal
+    } else {
+        boot_cnt++;
     }
 
-    nvs_set_u8(handle, "fast_boot", 1);
-    nvs_commit(handle);
-
-    ESP_LOGI(TAG, "Janela de 5s para reset de fábrica por energia...");
-    vTaskDelay(pdMS_TO_TICKS(5000));
-
-    nvs_set_u8(handle, "fast_boot", 0);
+    nvs_set_u8(handle, "boot_cnt", boot_cnt);
     nvs_commit(handle);
     nvs_close(handle);
-    ESP_LOGI(TAG, "Boot normal confirmado.");
+    return entrar_ap_por_ciclo;
+}
+
+static void tarefa_confirmar_boot_normal(void *parametro) {
+    (void)parametro;
+    vTaskDelay(pdMS_TO_TICKS(FAST_BOOT_WINDOW_MS));
+
+    nvs_handle_t handle;
+    if (nvs_open("boot_ctrl", NVS_READWRITE, &handle) == ESP_OK) {
+        nvs_set_u8(handle, "boot_cnt", 0);
+        nvs_commit(handle);
+        nvs_close(handle);
+        ESP_LOGI(TAG, "Janela de %d ms concluída: contador de boot rápido zerado.", FAST_BOOT_WINDOW_MS);
+    }
+    vTaskDelete(NULL);
 }
 
 void app_main(void) {
+    
     ESP_ERROR_CHECK(nvs_storage_init());
-    verificar_reset_boot_rapido();
+
+    bool force_ap_mode = avaliar_e_armar_ap_por_ciclos();
+    xTaskCreate(tarefa_confirmar_boot_normal, "BootConfirm", 2048, NULL, 1, NULL);
 
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
@@ -160,7 +171,7 @@ void app_main(void) {
     nvs_storage_load(&app_cfg);
 
     // Verifica se o usuário solicitou entrar no Modo AP de configuração mantendo os dados
-    bool force_ap_mode = false;
+    
     nvs_handle_t cfg_handle;
     if (nvs_open("boot_ctrl", NVS_READWRITE, &cfg_handle) == ESP_OK) {
         uint8_t flag = 0;

@@ -5,10 +5,11 @@ VERSION      := 2.0.0
 NOTES        := Broker MQTT ESP32 com Bridge HiveMQ e Painel Web
 
 IDF_EXPORT   := $(HOME)/esp/esp-idf-v6.1/export.sh
-PORT         ?= /dev/ttyACM0
+PORT         ?= /dev/ttyUSB0
 
 SERVER_FW_DIR := server/web/firmware
 VERSIONS_DIR  := $(SERVER_FW_DIR)/versions
+MERGED_BIN := $(CURDIR)/build/$(PROJECT_NAME)_merged.bin
 
 define RUN_IDF
 	@if ! command -v idf.py >/dev/null 2>&1; then \
@@ -21,7 +22,18 @@ define RUN_IDF
 	idf.py
 endef
 
-.PHONY: all target menuconfig build publish-ota flash monitor flash-monitor clean fullclean
+define RUN_ESPTOOL
+	@if ! command -v esptool.py >/dev/null 2>&1; then \
+		if [ ! -f "$(IDF_EXPORT)" ]; then \
+			echo "ERRO: Arquivo export.sh não encontrado em: $(IDF_EXPORT)"; \
+			exit 1; \
+		fi; \
+		source "$(IDF_EXPORT)" >/dev/null; \
+	fi; \
+	esptool.py
+endef
+
+.PHONY: all target menuconfig build publish-ota flash monitor flash-monitor clean fullclean clean-versions erase build_merged flash_merged
 
 all: build
 
@@ -68,3 +80,22 @@ fullclean:
 clean-versions:
 	@find $(VERSIONS_DIR) -name "*.bin" ! -name "$(PROJECT_NAME).bin" -delete
 	@$(MAKE) publish-ota
+
+# Apaga toda a flash do ESP32 (inclui NVS, partições e OTA)
+erase:
+	$(RUN_IDF) -p $(PORT) erase-flash
+
+# Compila o projeto, publica OTA e gera um único .bin mesclado no endereço 0x0
+build_merged: build
+	$(RUN_IDF) merge-bin --format raw -o $(MERGED_BIN)
+	@echo "======================================================="
+	@echo "Firmware único gerado em: $(MERGED_BIN)"
+	@echo "======================================================="
+
+# Grava o firmware único mesclado no endereço 0x0
+flash_merged:
+	@if [ ! -f "$(MERGED_BIN)" ]; then \
+		echo "ERRO: Arquivo $(MERGED_BIN) não encontrado. Rode 'make build_merged' primeiro."; \
+		exit 1; \
+	fi
+	$(RUN_ESPTOOL) --chip esp32 -p $(PORT) write_flash 0x0 $(MERGED_BIN)
