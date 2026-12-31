@@ -76,7 +76,10 @@ $ git clone https://github.com/fabricioitajuba/esp32-mqtt-broker
 $ cd esp32-mqtt-broker
 
 # Para compilar:
-$ make build
+$ make build_merged
+
+# Para gravar:
+$ make flash_merged
 
 # Para limpar a compilação:
 $ make fullclean
